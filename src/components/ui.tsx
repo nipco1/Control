@@ -20,11 +20,15 @@ export function useNow(interval = 1000) {
 }
 
 export function download(name: string, content: string, mime = "text/csv;charset=utf-8") {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["\uFEFF" + content], { type: mime }));
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  const url = URL.createObjectURL(new Blob(["\uFEFF" + content], { type: mime }));
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 /* ── Buttons & Badges ── */

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon, Logo } from "./components/icons";
 import { Badge, Btn, useNow } from "./components/ui";
+import ErrorBoundary from "./components/ErrorBoundary";
 import Login from "./views/Login";
 import Dashboard from "./views/Dashboard";
 import Control from "./views/Control";
@@ -10,7 +11,7 @@ import ControlForm, { PrintSheet } from "./views/ControlForm";
 import Reports from "./views/Reports";
 import Manage from "./views/Manage";
 import Settings from "./views/Settings";
-import { useDB, getSessionUser, logout, can, flushSync, printBus, toastBus, eqById, groupById, type PrintPayload } from "./lib/store";
+import { useDB, getSessionUser, logout, can, flushSync, printBus, toastBus, onStorageIssue, eqById, groupById, toast, type PrintPayload } from "./lib/store";
 import type { User } from "./lib/types";
 import { dateTitle, todayKey, nowHMS, fa } from "./lib/jalali";
 
@@ -49,6 +50,9 @@ export default function App() {
     setTimeout(() => setToasts(p => p.filter(x => x.id !== t.id)), 3800);
   }), []);
 
+  /* خطاهای لایه ذخیره‌سازی محلی به کاربر اعلام می‌شود */
+  useEffect(() => onStorageIssue(i => toast(i.message, "err")), []);
+
   /* موتور چاپ */
   useEffect(() => {
     const un = printBus.on(p => { setPrint(p); setTimeout(() => window.print(), 320); });
@@ -56,6 +60,12 @@ export default function App() {
     window.addEventListener("afterprint", after);
     return () => { un(); window.removeEventListener("afterprint", after); };
   }, []);
+
+  /* محل مونتاژ موتور چاپ — نبودن آن نباید باعث کرش کل برنامه شود */
+  const printRoot = typeof document !== "undefined" ? document.getElementById("print-root") : null;
+  useEffect(() => {
+    if (!printRoot) console.error("[nipco/ui] عنصر #print-root در صفحه وجود ندارد؛ قابلیت چاپ غیرفعال است");
+  }, [printRoot]);
 
   const nav = (name: string, params: any = {}) => {
     setRoute(r => ({ name, params, n: r.n + 1 }));
@@ -188,12 +198,14 @@ export default function App() {
         </header>
 
         <main className="flex-1 p-4 lg:p-6" onClick={() => { setBellOpen(false); setUserMenu(false); }}>
-          {route.name === "dashboard" && <Dashboard key={route.n} user={user} nav={nav} />}
-          {route.name === "control" && <Control key={route.n} user={user} nav={nav} />}
-          {route.name === "form" && <ControlForm key={route.n} user={user} nav={nav} params={route.params} />}
-          {route.name === "reports" && <Reports key={route.n} user={user} nav={nav} params={route.params} />}
-          {route.name === "manage" && <Manage key={route.n} user={user} params={route.params} />}
-          {route.name === "settings" && <Settings user={user} />}
+          <ErrorBoundary key={`${route.name}-${route.n}`} label={NAV.find(n => n.id === route.name)?.label} onReset={() => nav("dashboard")}>
+            {route.name === "dashboard" && <Dashboard user={user} nav={nav} />}
+            {route.name === "control" && <Control user={user} nav={nav} />}
+            {route.name === "form" && <ControlForm user={user} nav={nav} params={route.params} />}
+            {route.name === "reports" && <Reports user={user} nav={nav} params={route.params} />}
+            {route.name === "manage" && <Manage user={user} params={route.params} />}
+            {route.name === "settings" && <Settings user={user} />}
+          </ErrorBoundary>
           <footer className="mt-10 pt-4 border-t border-line flex flex-wrap items-center gap-2 text-[11px] text-mut">
             <Logo size={18} />
             <span>{db.branding.footer}</span>
@@ -205,7 +217,7 @@ export default function App() {
       <ToastHost toasts={toasts} />
 
       {/* ── موتور چاپ A4 ── */}
-      {print && createPortal(
+      {print && printRoot && createPortal(
         print.kind === "control" && print.controlId ? <PrintSheet controlId={print.controlId} /> :
           <div className="print-sheet">
             <div style={{ fontWeight: 900, fontSize: 15, marginBottom: 6 }}>شرکت NIPCO — {print.title}</div>
@@ -215,7 +227,7 @@ export default function App() {
             </table>
             <div style={{ fontSize: 10, color: "#666", marginTop: 8 }} dir="ltr">Generated {todayKey()} - {nowHMS()} — NIPCO Daily Equipment Control</div>
           </div>,
-        document.getElementById("print-root")!
+        printRoot
       )}
     </div>
   );

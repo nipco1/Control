@@ -96,7 +96,11 @@ export default function Manage({ user, params }: { user: any; params: any }) {
                             <button className="p-1.5 rounded-md hover:bg-panel2 text-mut hover:text-acc" onClick={() => setGModal(g)} title="ویرایش"><Icon name="edit" size={15} /></button>
                             <button className="p-1.5 rounded-md hover:bg-panel2 text-mut hover:text-nok" onClick={() => setGDel(g)} title="حذف"><Icon name="trash" size={15} /></button>
                             <button className="p-1.5 rounded-md hover:bg-panel2 text-mut hover:text-warn" title={g.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}
-                              onClick={() => { mutate(d => { const x = d.groups.find(y => y.id === g.id)!; x.isActive = !x.isActive; }, { action: "UPDATE", entity: "EquipmentGroups", detail: `${g.isActive ? "غیرفعال" : "فعال"}‌سازی گروه «${g.name}» — سوابق گذشته محفوظ می‌ماند` }); toast(g.isActive ? "گروه غیرفعال شد — از فرم‌های جدید مخفی می‌شود" : "گروه فعال شد", "info"); }}>
+                              onClick={() => {
+                                if (!db.groups.some(y => y.id === g.id)) { toast(`گروه «${g.name}» یافت نشد و تغییری اعمال نشد`, "err"); return; }
+                                mutate(d => { const x = d.groups.find(y => y.id === g.id); if (x) x.isActive = !x.isActive; }, { action: "UPDATE", entity: "EquipmentGroups", detail: `${g.isActive ? "غیرفعال" : "فعال"}‌سازی گروه «${g.name}» — سوابق گذشته محفوظ می‌ماند` });
+                                toast(g.isActive ? "گروه غیرفعال شد — از فرم‌های جدید مخفی می‌شود" : "گروه فعال شد", "info");
+                              }}>
                               <Icon name={g.isActive ? "eye" : "check"} size={15} />
                             </button>
                           </>}
