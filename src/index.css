@@ -207,3 +207,61 @@ body {
   #root { display: none !important; }
   #print-root { display: block !important; }
 }
+
+/* ── Typography scale (بند ۳ سند طراحی) ───────────────────────── */
+.t-display { font-size: 2rem; line-height: 2.4rem; font-weight: 700; }
+.t-h1 { font-size: 1.4rem; line-height: 2rem; font-weight: 700; }
+.t-h2 { font-size: 1.15rem; line-height: 1.8rem; font-weight: 700; }
+.t-h3 { font-size: 0.98rem; line-height: 1.6rem; font-weight: 700; }
+.t-body { font-size: 0.88rem; line-height: 1.75rem; }
+.t-label { font-size: 0.72rem; line-height: 1.1rem; font-weight: 700; letter-spacing: 0.02em; }
+.t-mono { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-variant-numeric: tabular-nums; }
+
+/* ── Skeleton loading (بند ۴۹) ─────────────────────────────────── */
+.sk {
+  background: linear-gradient(90deg, var(--panel) 25%, var(--panel2) 50%, var(--panel) 75%);
+  background-size: 200% 100%;
+  animation: skshine 1.3s linear infinite;
+  border: 1px solid var(--line);
+}
+@keyframes skshine { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+/* ── Drawer / Sheet animations (بند ۵۹) ────────────────────────── */
+@keyframes drawerIn { from { transform: translateX(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.a-drawer { animation: drawerIn 0.26s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+@keyframes sheetUp { from { transform: translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
+.a-sheet { animation: sheetUp 0.26s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+
+/* ── Sticky table header (بند ۵۸) ──────────────────────────────── */
+.tbl thead th { position: sticky; top: 0; z-index: 5; backdrop-filter: blur(6px); }
+
+/* ── Accessibility: focus ring روی همه عناصر تعاملی (بند ۵۴) ──── */
+button:focus-visible, a:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ── Kanban / Board (بند ۲۶) ───────────────────────────────────── */
+.board { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; }
+.board-col {
+  min-width: 258px; width: 258px; flex-shrink: 0;
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  display: flex; flex-direction: column; max-height: 100%;
+}
+.board-col.drop-on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 8%, var(--panel)); }
+.board-card {
+  background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 8px; padding: 10px; cursor: grab;
+  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.board-card:hover { border-color: var(--line2); transform: translateY(-1px); box-shadow: var(--shadow); }
+.board-card.dragging { opacity: 0.45; cursor: grabbing; }
+
+/* ── Scrollbar باریک صنعتی ─────────────────────────────────────── */
+* { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
