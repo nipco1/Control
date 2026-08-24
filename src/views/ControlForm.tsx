@@ -6,6 +6,7 @@ import { Badge, Btn, Confirm, Field, JDatePicker, Modal, Reveal, Select, StatusB
 import { useDB, checklistFor, groupById, eqById, userById, shiftById, saveDraft, deleteDraft, submitControl, cancelControl, lastOpHours, toast, can, uid, printBus } from "../lib/store";
 import type { User, DailyControl, ControlItemValue, ID } from "../lib/types";
 import { todayKey, nowHM, shiftOfTime, fa, dateTitle } from "../lib/jalali";
+import { errorMessage } from "../lib/errors";
 
 export default function ControlForm({ user, nav, params }: { user: User; nav: (r: string, p?: any) => void; params: any }) {
   const db = useDB();
@@ -57,12 +58,22 @@ export default function ControlForm({ user, nav, params }: { user: User; nav: (r
     return () => clearTimeout(t);
   }, [items, opHours, shiftId, dateKey]); // eslint-disable-line
 
-  if (!eq || !group || !cl) {
+  if (!eq || !group || !cl?.checklist) {
+    const noChecklist = !!eq && !!group && !cl?.checklist;
     return (
       <div className="max-w-2xl mx-auto card p-8 text-center space-y-4">
         <Icon name="alert" size={40} className="text-nok mx-auto" />
-        <h2 className="font-disp text-xl">تجهیز یافت نشد</h2>
-        <p className="text-sm text-mut">ممکن است تجهیز حذف یا گروه آن غیرفعال شده باشد.</p>
+        {noChecklist ? (
+          <>
+            <h2 className="font-disp text-xl">چک‌لیست یافت نشد</h2>
+            <p className="text-sm text-mut">برای این تجهیز یا گروه آن چک‌لیستی تعریف نشده است؛ از بخش تجهیزات و گروه‌ها یک چک‌لیست بسازید.</p>
+          </>
+        ) : (
+          <>
+            <h2 className="font-disp text-xl">تجهیز یافت نشد</h2>
+            <p className="text-sm text-mut">ممکن است تجهیز حذف یا گروه آن غیرفعال شده باشد.</p>
+          </>
+        )}
         <Btn kind="primary" onClick={() => nav("control")}>بازگشت به کنترل روزانه</Btn>
       </div>
     );
@@ -144,7 +155,13 @@ export default function ControlForm({ user, nav, params }: { user: User; nav: (r
         note: opSource === "AUTO" ? "قرائت از PLC/Modbus" : "ثبت دستی در فرم کنترل روزانه",
       };
     }
-    submitControl(control, opRec);
+    try {
+      submitControl(control, opRec);
+    } catch (e) {
+      console.error("[nipco/control-form] ثبت نهایی فرم ناموفق بود", e);
+      toast(`ثبت نهایی فرم انجام نشد: ${errorMessage(e)}`, "err");
+      return;
+    }
     setSuccess(control);
     toast(hasNok ? "فرم با انحراف (NOK) ثبت شد" : "فرم کنترل روزانه با موفقیت ثبت شد", hasNok ? "err" : "ok");
   };
@@ -171,7 +188,15 @@ export default function ControlForm({ user, nav, params }: { user: User; nav: (r
           items={sc.items} opHours={sc.opHours ?? null} readOnly evalNum={evalNum} onCancelReason={sc.cancelReason} />
         <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title="ابطال سند کنترل روزانه" footer={
           <>
-            <Btn kind="danger" disabled={!cancelReason.trim()} onClick={() => { cancelControl(sc.id, cancelReason.trim()); toast("سند ابطال شد", "info"); setCancelOpen(false); nav("reports", { tab: "daily" }); }}>ابطال سند</Btn>
+            <Btn kind="danger" disabled={!cancelReason.trim()} onClick={() => {
+              try { cancelControl(sc.id, cancelReason.trim()); }
+              catch (e) {
+                console.error("[nipco/control-form] ابطال سند ناموفق بود", e);
+                toast(`ابطال سند انجام نشد: ${errorMessage(e)}`, "err");
+                return;
+              }
+              toast("سند ابطال شد", "info"); setCancelOpen(false); nav("reports", { tab: "daily" });
+            }}>ابطال سند</Btn>
             <Btn kind="ghost" onClick={() => setCancelOpen(false)}>انصراف</Btn>
           </>
         }>

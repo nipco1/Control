@@ -5,6 +5,7 @@ import { Badge, Btn, Confirm, EmptyState, Field, Modal, Reveal, Select, Tabs, To
 import { useDB, mutate, toast, can, exportBackup, importBackup, resetAll, lastOpHours, uid } from "../lib/store";
 import { ROLE_NAMES, type RoleId, type User } from "../lib/types";
 import { fa, todayKey, nowHM, todayJ } from "../lib/jalali";
+import { errorMessage } from "../lib/errors";
 import { COVER_IMG } from "./Login";
 
 const MODULES: [string, string][] = [["dashboard", "داشبورد"], ["control", "کنترل روزانه"], ["reports", "گزارشات"], ["equipment", "تجهیزات و گروه‌ها"], ["settings", "تنظیمات"]];
@@ -169,7 +170,10 @@ export default function Settings({ user }: { user: User }) {
             <span className="w-11 h-11 rounded-xl bg-ok/12 text-ok border border-ok/25 flex items-center justify-center mb-3"><Icon name="download" size={22} /></span>
             <h3 className="font-disp text-lg">پشتیبان‌گیری فوری</h3>
             <p className="text-xs text-mut leading-6 mt-1">دانلود کامل پایگاه‌داده شامل تجهیزات، گروه‌ها، چک‌لیست‌ها، فرم‌ها، ساعت کارکرد و تنظیمات برندینگ (JSON).</p>
-            <Btn kind="ok" className="mt-4 w-full" onClick={() => { exportBackup(); toast("فایل پشتیبان دانلود شد", "ok"); }}><Icon name="database" size={16} />Backup اکنون</Btn>
+            <Btn kind="ok" className="mt-4 w-full" onClick={() => {
+              try { exportBackup(); toast("فایل پشتیبان دانلود شد", "ok"); }
+              catch (e) { console.error("[nipco/settings] پشتیبان‌گیری ناموفق بود", e); toast(`پشتیبان‌گیری ناموفق بود: ${errorMessage(e)}`, "err"); }
+            }}><Icon name="database" size={16} />Backup اکنون</Btn>
           </div>
           <div className="card p-5">
             <span className="w-11 h-11 rounded-xl bg-info/12 text-info border border-info/25 flex items-center justify-center mb-3"><Icon name="upload" size={22} /></span>
@@ -177,7 +181,14 @@ export default function Settings({ user }: { user: User }) {
             <p className="text-xs text-mut leading-6 mt-1">بازیابی امن از فایل پشتیبان — کل داده فعلی جایگزین می‌شود و در لاگ امنیتی ثبت خواهد شد.</p>
             <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={e => {
               const f = e.target.files?.[0]; if (!f) return;
-              f.text().then(t => { if (importBackup(t)) toast("پایگاه‌داده با موفقیت بازیابی شد", "ok"); else toast("فایل نامعتبر است", "err"); });
+              f.text().then(t => {
+                const res = importBackup(t);
+                if (res.ok) toast("پایگاه‌داده با موفقیت بازیابی شد", "ok");
+                else toast(`بازیابی انجام نشد: ${res.error}`, "err");
+              }).catch(err => {
+                console.error("[nipco/settings] خواندن فایل پشتیبان ناموفق بود", err);
+                toast(`خواندن فایل ناموفق بود: ${errorMessage(err)}`, "err");
+              });
               e.target.value = "";
             }} />
             <Btn kind="soft" className="mt-4 w-full" onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} />انتخاب فایل Restore</Btn>
@@ -207,7 +218,10 @@ export default function Settings({ user }: { user: User }) {
 
       <Confirm open={resetOpen} onClose={() => setResetOpen(false)} danger title="بازنشانی کامل سامانه" yesLabel="بله، بازنشانی کن"
         text={<>همه داده‌های جاری حذف و داده اولیه (Seed) بارگذاری می‌شود. برای تایید نهایی پس از کلیک، پیام موفقیت نمایش داده خواهد شد.</>}
-        onYes={() => { resetAll(); toast("سامانه به داده اولیه بازنشانی شد", "info"); }} />
+        onYes={() => {
+          try { resetAll(); toast("سامانه به داده اولیه بازنشانی شد", "info"); }
+          catch (e) { console.error("[nipco/settings] بازنشانی ناموفق بود", e); toast(`بازنشانی ناموفق بود: ${errorMessage(e)}`, "err"); }
+        }} />
     </div>
   );
 }
@@ -355,8 +369,14 @@ function LogsTab() {
         <span className="text-xs text-mut tabnums">{fa(logs.length)} رویداد</span>
         <span className="flex-1" />
         <Btn kind="outline" size="sm" onClick={() => {
-          download("nipco-audit-log.csv", [["تاریخ", "زمان", "کاربر", "عملیات", "موجودیت", "شرح", "IP"].join(","),
-          ...logs.map(l => [l.dateKey, l.time, l.userName, l.action, l.entity, `"${l.detail}"`, l.ip].join(","))].join("\n"));
+          try {
+            download("nipco-audit-log.csv", [["تاریخ", "زمان", "کاربر", "عملیات", "موجودیت", "شرح", "IP"].join(","),
+            ...logs.map(l => [l.dateKey, l.time, l.userName, l.action, l.entity, `"${l.detail}"`, l.ip].join(","))].join("\n"));
+          } catch (e) {
+            console.error("[nipco/settings] خروجی لاگ‌ها ناموفق بود", e);
+            toast(`تولید خروجی لاگ‌ها انجام نشد: ${errorMessage(e)}`, "err");
+            return;
+          }
           mutate(() => { }, { action: "EXPORT", entity: "ActivityLogs", detail: "خروجی Excel لاگ فعالیت‌ها" });
           toast("خروجی لاگ‌ها تولید شد", "ok");
         }}><Icon name="download" size={14} />Excel</Btn>

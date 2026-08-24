@@ -5,6 +5,7 @@ import { Btn, useNow } from "../components/ui";
 import { login, useDB } from "../lib/store";
 import type { User } from "../lib/types";
 import { dateTitle, todayKey, nowHMS, fa } from "../lib/jalali";
+import { errorMessage } from "../lib/errors";
 
 export const COVER_IMG = "https://image.qwenlm.ai/generated-images/14b7f632-567e-4ab6-9450-1f555a076498/_result.png";
 
@@ -31,7 +32,7 @@ export default function Login({ onLogin }: { onLogin: (u: User) => void }) {
     setErr(""); setBusy(true);
     setTimeout(() => {
       try { onLogin(login(u, p)); }
-      catch (e: any) { setErr(e.message); }
+      catch (e) { console.error("[nipco/login] ورود ناموفق بود", e); setErr(errorMessage(e)); }
       finally { setBusy(false); }
     }, 450);
   };

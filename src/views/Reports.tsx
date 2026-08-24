@@ -5,6 +5,7 @@ import { Badge, Btn, BarChart, Donut, EmptyState, Field, JRangePicker, LineChart
 import { useDB, userGroupVisible, eqById, groupById, userById, shiftById, mutate, toast, can, saveFilter, deleteFilter, printBus, defaultFilters } from "../lib/store";
 import type { User, ReportFilters } from "../lib/types";
 import { fa, parseKey, addDays } from "../lib/jalali";
+import { errorMessage } from "../lib/errors";
 
 const PALETTE = ["#f5a623", "#4cc3d9", "#e5484d", "#33b474", "#a78bfa", "#f472b6", "#94a3b8", "#fb923c"];
 const TABS = [
@@ -92,7 +93,13 @@ export default function Reports({ user, nav, params }: { user: User; nav: (r: st
       const tot = Math.max(1, byGroupNok.reduce((a, x) => a + x.v, 0));
       rows = byGroupNok.map(x => [x.label, String(x.v), `${Math.round((x.v / tot) * 100)}%`]);
     }
-    download(`nipco-${tab}-${flt.from.replace(/\//g, "")}-${flt.to.replace(/\//g, "")}.csv`, [headers.join(","), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(","))].join("\n"));
+    try {
+      download(`nipco-${tab}-${flt.from.replace(/\//g, "")}-${flt.to.replace(/\//g, "")}.csv`, [headers.join(","), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(","))].join("\n"));
+    } catch (e) {
+      console.error("[nipco/reports] تولید خروجی CSV ناموفق بود", e);
+      toast(`تولید خروجی انجام نشد: ${errorMessage(e)}`, "err");
+      return;
+    }
     mutate(() => { }, { action: "EXPORT", entity: "Reports", detail: `خروجی Excel گزارش «${TABS.find(t => t.id === tab)?.label}» با فیلتر فعال` });
     toast("فایل Excel با فیلترهای فعال تولید شد", "ok");
   };
@@ -177,7 +184,11 @@ export default function Reports({ user, nav, params }: { user: User; nav: (r: st
         <Select className="w-52" value="" onChange={v => { const f = myFilters.find(x => x.id === v); if (f) { setFlt(f.filters); toast(`فیلتر «${f.name}» فراخوانی شد`, "info"); } }}
           placeholder={myFilters.length ? `فیلترهای ذخیره‌شده (${fa(myFilters.length)})` : "فیلتر ذخیره‌شده‌ای نیست"} options={myFilters.map(f => ({ value: f.id, label: f.name }))} />
         {myFilters.some(f => JSON.stringify(f.filters) === JSON.stringify(flt)) && (
-          <Btn kind="ghost" size="sm" onClick={() => { const f = myFilters.find(x => JSON.stringify(x.filters) === JSON.stringify(flt))!; deleteFilter(f.id); toast("فیلتر حذف شد", "info"); }}><Icon name="trash" size={14} />حذف این فیلتر</Btn>
+          <Btn kind="ghost" size="sm" onClick={() => {
+            const f = myFilters.find(x => JSON.stringify(x.filters) === JSON.stringify(flt));
+            if (!f) { toast("فیلتر متنازر با وضعیت فعلی یافت نشد", "err"); return; }
+            deleteFilter(f.id); toast("فیلتر حذف شد", "info");
+          }}><Icon name="trash" size={14} />حذف این فیلتر</Btn>
         )}
         <Btn kind="soft" size="sm" onClick={() => { setSaveName(""); setSaveOpen(true); }}><Icon name="save" size={14} />ذخیره فیلتر</Btn>
         {can("reports:export") && <Btn kind="outline" size="sm" onClick={exportCSV}><Icon name="download" size={14} />Excel</Btn>}
