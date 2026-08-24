@@ -62,7 +62,9 @@ export interface OpHoursRecord {
 }
 
 export interface User {
-  id: ID; username: string; pass: string; name: string; role: RoleId;
+  id: ID; username: string; name: string; role: RoleId;
+  /** PBKDF2-SHA256 — رمز عبور هرگز به‌صورت متن ساده نگهداری نمی‌شود */
+  passHash: string; salt: string;
   groupIds: ID[] | "all";
   active: boolean;
 }
