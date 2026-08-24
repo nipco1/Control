@@ -3,7 +3,6 @@ import { useMemo, useState } from "react";
 import { Icon } from "../components/icons";
 import { Badge, Btn, BarChart, Donut, EmptyState, Field, JRangePicker, LineChart, Modal, Reveal, Seg, Select, StatusBadge, Tabs, download, styleTag } from "../components/ui";
 import { useDB, userGroupVisible, eqById, groupById, userById, shiftById, mutate, toast, can, saveFilter, deleteFilter, printBus, defaultFilters } from "../lib/store";
-import { csvFile } from "../lib/csv";
 import type { User, ReportFilters } from "../lib/types";
 import { fa, parseKey, addDays } from "../lib/jalali";
 
@@ -93,7 +92,7 @@ export default function Reports({ user, nav, params }: { user: User; nav: (r: st
       const tot = Math.max(1, byGroupNok.reduce((a, x) => a + x.v, 0));
       rows = byGroupNok.map(x => [x.label, String(x.v), `${Math.round((x.v / tot) * 100)}%`]);
     }
-    download(`nipco-${tab}-${flt.from.replace(/\//g, "")}-${flt.to.replace(/\//g, "")}.csv`, csvFile(headers, rows));
+    download(`nipco-${tab}-${flt.from.replace(/\//g, "")}-${flt.to.replace(/\//g, "")}.csv`, [headers.join(","), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(","))].join("\n"));
     mutate(() => { }, { action: "EXPORT", entity: "Reports", detail: `خروجی Excel گزارش «${TABS.find(t => t.id === tab)?.label}» با فیلتر فعال` });
     toast("فایل Excel با فیلترهای فعال تولید شد", "ok");
   };

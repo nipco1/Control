@@ -2,8 +2,7 @@
 import { Fragment, useRef, useState } from "react";
 import { Icon, Logo } from "../components/icons";
 import { Badge, Btn, Confirm, EmptyState, Field, Modal, Reveal, Select, Tabs, Toggle, download } from "../components/ui";
-import { useDB, mutate, toast, can, exportBackup, importBackup, resetAll, lastOpHours, saveUser, uid } from "../lib/store";
-import { csvFile } from "../lib/csv";
+import { useDB, mutate, toast, can, exportBackup, importBackup, resetAll, lastOpHours, uid } from "../lib/store";
 import { ROLE_NAMES, type RoleId, type User } from "../lib/types";
 import { fa, todayKey, nowHM, todayJ } from "../lib/jalali";
 import { COVER_IMG } from "./Login";
@@ -20,24 +19,21 @@ const THEMES = [
 export default function Settings({ user }: { user: User }) {
   const db = useDB();
   const isAdmin = user.role === "admin";
-  const canEdit = can("settings:edit");
+  const [tab, setTab] = useState(isAdmin || user.role === "supervisor" ? "branding" : "themes");
   const [uModal, setUModal] = useState<User | "new" | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  /* هر تب فقط برای دارندگان دسترسی متناظر رندر می‌شود */
   const tabs = [
-    { id: "branding", label: "برندینگ و صفحه ورود", icon: "palette", show: canEdit },
-    { id: "themes", label: "تم‌ها", icon: "moon", show: true },
-    { id: "users", label: "کاربران", icon: "users", show: isAdmin },
-    { id: "perms", label: "ماتریس دسترسی", icon: "shield", show: isAdmin },
-    { id: "plc", label: "ارتباطات صنعتی PLC", icon: "plug", show: canEdit },
-    { id: "backup", label: "پشتیبان‌گیری", icon: "database", show: isAdmin },
-    { id: "logs", label: "لاگ فعالیت‌ها", icon: "history", show: isAdmin || user.role === "supervisor" },
-    { id: "years", label: "سال شمسی و آرشیو", icon: "calendar", show: isAdmin },
-  ].filter(t => t.show);
-  const [tab, setTab] = useState(tabs[0]?.id ?? "themes");
-  const active = tabs.some(t => t.id === tab) ? tab : (tabs[0]?.id ?? "themes");
+    { id: "branding", label: "برندینگ و صفحه ورود", icon: "palette" },
+    { id: "themes", label: "تم‌ها", icon: "moon" },
+    { id: "users", label: "کاربران", icon: "users" },
+    { id: "perms", label: "ماتریس دسترسی", icon: "shield" },
+    { id: "plc", label: "ارتباطات صنعتی PLC", icon: "plug" },
+    { id: "backup", label: "پشتیبان‌گیری", icon: "database" },
+    { id: "logs", label: "لاگ فعالیت‌ها", icon: "history" },
+    { id: "years", label: "سال شمسی و آرشیو", icon: "calendar" },
+  ];
 
   return (
     <div className="space-y-4">
@@ -45,11 +41,11 @@ export default function Settings({ user }: { user: User }) {
         <h1 className="font-disp text-2xl">تنظیمات سامانه</h1>
         <p className="text-xs text-mut mt-1">پیکربندی زنده بدون دست‌کاری سورس‌کد — همه تغییرات در Audit Log ثبت می‌شود</p>
       </div></Reveal>
-      <Reveal delay={50}><Tabs tabs={tabs} value={active} onChange={setTab} /></Reveal>
+      <Reveal delay={50}><Tabs tabs={tabs} value={tab} onChange={setTab} /></Reveal>
 
-      {active === "branding" && <BrandingTab />}
-      {active === "themes" && <ThemesTab />}
-      {active === "users" && (
+      {tab === "branding" && <BrandingTab />}
+      {tab === "themes" && <ThemesTab />}
+      {tab === "users" && (
         <div className="space-y-3">
           {isAdmin && <Btn kind="primary" onClick={() => setUModal("new")}><Icon name="plus" size={16} />کاربر جدید</Btn>}
           <div className="card overflow-hidden">
@@ -85,7 +81,7 @@ export default function Settings({ user }: { user: User }) {
         </div>
       )}
 
-      {active === "perms" && (
+      {tab === "perms" && (
         <div className="card overflow-hidden">
           <div className="overflow-auto">
             <table className="tbl">
@@ -120,7 +116,7 @@ export default function Settings({ user }: { user: User }) {
         </div>
       )}
 
-      {active === "plc" && (
+      {tab === "plc" && (
         <div className="grid md:grid-cols-2 gap-3.5">
           {Object.values(db.plc).map((p, i) => {
             const eq = db.equipments.find(e => e.id === p.equipmentId);
@@ -167,7 +163,7 @@ export default function Settings({ user }: { user: User }) {
         </div>
       )}
 
-      {active === "backup" && (
+      {tab === "backup" && (
         <div className="grid md:grid-cols-3 gap-4">
           <div className="card p-5">
             <span className="w-11 h-11 rounded-xl bg-ok/12 text-ok border border-ok/25 flex items-center justify-center mb-3"><Icon name="download" size={22} /></span>
@@ -206,8 +202,8 @@ export default function Settings({ user }: { user: User }) {
         </div>
       )}
 
-      {active === "logs" && <LogsTab />}
-      {active === "years" && <YearsTab />}
+      {tab === "logs" && <LogsTab />}
+      {tab === "years" && <YearsTab />}
 
       <Confirm open={resetOpen} onClose={() => setResetOpen(false)} danger title="بازنشانی کامل سامانه" yesLabel="بله، بازنشانی کن"
         text={<>همه داده‌های جاری حذف و داده اولیه (Seed) بارگذاری می‌شود. برای تایید نهایی پس از کلیک، پیام موفقیت نمایش داده خواهد شد.</>}
@@ -302,22 +298,15 @@ function ThemesTab() {
 function UserModal({ init, onClose }: { init: User | null; onClose: () => void }) {
   const db = useDB();
   const [u, setU] = useState<User>(init ? { ...init, groupIds: init.groupIds === "all" ? "all" : [...(init.groupIds as string[])] } :
-    { id: uid(), username: "", name: "", role: "technician", groupIds: [], active: true, passHash: "", salt: "" });
-  /* رمز فقط نوشتنی است؛ مقدار فعلی هرگز نمایش داده نمی‌شود */
-  const [newPass, setNewPass] = useState("");
-  const [busy, setBusy] = useState(false);
+    { id: uid(), username: "", pass: "1234", name: "", role: "technician", groupIds: [], active: true });
   const allGroups = u.groupIds === "all";
-  const passTooShort = newPass.length > 0 && newPass.length < 8;
-  const missingPass = !init && !newPass;
   return (
     <Modal open onClose={onClose} title={init ? "ویرایش کاربر" : "کاربر جدید"} wide footer={
       <>
-        <Btn kind="primary" disabled={busy || !u.name.trim() || !u.username.trim() || passTooShort || missingPass} onClick={() => {
-          setBusy(true);
-          saveUser({ ...u, username: u.username.trim(), name: u.name.trim() }, newPass || undefined)
-            .then(() => { toast("کاربر ذخیره شد", "ok"); onClose(); })
-            .catch((e: unknown) => toast(e instanceof Error ? e.message : "ذخیره کاربر ناموفق بود", "err"))
-            .finally(() => setBusy(false));
+        <Btn kind="primary" disabled={!u.name.trim() || !u.username.trim()} onClick={() => {
+          mutate(d => { const i = d.users.findIndex(x => x.id === u.id); if (i >= 0) d.users[i] = u; else d.users.push(u); },
+            { action: init ? "UPDATE" : "INSERT", entity: "Users", detail: `${init ? "ویرایش" : "ایجاد"} کاربر «${u.name}» با نقش ${ROLE_NAMES[u.role]}` });
+          toast("کاربر ذخیره شد", "ok"); onClose();
         }}><Icon name="save" size={16} />ذخیره کاربر</Btn>
         <Btn kind="ghost" onClick={onClose}>انصراف</Btn>
       </>
@@ -325,11 +314,7 @@ function UserModal({ init, onClose }: { init: User | null; onClose: () => void }
       <div className="grid sm:grid-cols-3 gap-4">
         <Field label="نام و نام خانوادگی" req><input className="inp" value={u.name} onChange={e => setU({ ...u, name: e.target.value })} /></Field>
         <Field label="نام کاربری" req><input className="inp" dir="ltr" value={u.username} onChange={e => setU({ ...u, username: e.target.value })} /></Field>
-        <Field label={init ? "رمز عبور جدید (خالی = بدون تغییر)" : "رمز عبور"} req={!init}>
-          <input className="inp" dir="ltr" type="password" autoComplete="new-password" placeholder="حداقل ۸ کاراکتر"
-            value={newPass} onChange={e => setNewPass(e.target.value)} />
-          {passTooShort && <span className="text-[11px] text-nok">رمز عبور باید حداقل ۸ کاراکتر باشد</span>}
-        </Field>
+        <Field label="رمز عبور"><input className="inp" dir="ltr" value={u.pass} onChange={e => setU({ ...u, pass: e.target.value })} /></Field>
         <Field label="نقش سیستم">
           <Select value={u.role} onChange={v => setU({ ...u, role: v as RoleId })} options={ROLES.map(r => ({ value: r, label: ROLE_NAMES[r] }))} />
         </Field>
@@ -369,14 +354,12 @@ function LogsTab() {
           options={db.users.map(u => ({ value: u.id, label: u.name }))} />
         <span className="text-xs text-mut tabnums">{fa(logs.length)} رویداد</span>
         <span className="flex-1" />
-        {can("settings:export") && <Btn kind="outline" size="sm" onClick={() => {
-          download("nipco-audit-log.csv", csvFile(
-            ["تاریخ", "زمان", "کاربر", "عملیات", "موجودیت", "شرح", "IP"],
-            logs.map(l => [l.dateKey, l.time, l.userName, l.action, l.entity, l.detail, l.ip]),
-          ));
+        <Btn kind="outline" size="sm" onClick={() => {
+          download("nipco-audit-log.csv", [["تاریخ", "زمان", "کاربر", "عملیات", "موجودیت", "شرح", "IP"].join(","),
+          ...logs.map(l => [l.dateKey, l.time, l.userName, l.action, l.entity, `"${l.detail}"`, l.ip].join(","))].join("\n"));
           mutate(() => { }, { action: "EXPORT", entity: "ActivityLogs", detail: "خروجی Excel لاگ فعالیت‌ها" });
           toast("خروجی لاگ‌ها تولید شد", "ok");
-        }}><Icon name="download" size={14} />Excel</Btn>}
+        }}><Icon name="download" size={14} />Excel</Btn>
       </div>
       <div className="card overflow-hidden">
         <div className="overflow-auto max-h-[520px]">

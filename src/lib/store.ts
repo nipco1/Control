@@ -4,13 +4,9 @@ import { useSyncExternalStore } from "react";
 import type { DB, User, ID, DailyControl, Draft, ActivityLog, ReportFilters, Equipment, Checklist, ChecklistSection, ChecklistItem, OpHoursRecord } from "./types";
 import { seedDB, SEED_V } from "./seed";
 import { todayKey, nowHM, todayJ } from "./jalali";
-import { hashPassword, randomSalt, verifyPassword } from "./crypto";
-import { validateDB } from "./validate";
 
 const DB_KEY = "nipco-daily-control-db";
 const SES_KEY = "nipco-session";
-/** عمر نشست؛ پس از این مدت ورود مجدد لازم است */
-const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 function load(): DB {
   try {
@@ -40,8 +36,7 @@ export function mutate(fn: (d: DB) => void, log?: { action: ActivityLog["action"
     db.logs.unshift({
       id: "log-" + uid(), userId: u?.id || "system", userName: u?.name || "سیستم",
       action: log.action, entity: log.entity, detail: log.detail,
-      /* آدرس IP در اجرای کلاینتی قابل تعیین نیست — مقدار ثابت گمراه‌کننده بود */
-      dateKey: todayKey(), time: nowHM(), ip: "—",
+      dateKey: todayKey(), time: nowHM(), ip: "192.168.1.24",
     });
     if (db.logs.length > 400) db.logs = db.logs.slice(0, 400);
   }
@@ -57,60 +52,23 @@ export const uid = () =>
   (crypto?.randomUUID ? crypto.randomUUID() : "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36));
 
 /* ── Session ── */
-const sessionStores = () => [localStorage, sessionStorage];
-
-function readSession(): { userId: string; exp: number } | null {
-  for (const store of sessionStores()) {
-    try {
-      const raw = store.getItem(SES_KEY);
-      if (!raw) continue;
-      const s = JSON.parse(raw);
-      if (typeof s?.userId === "string" && typeof s?.exp === "number") return s;
-      store.removeItem(SES_KEY);
-    } catch { /* مقدار مخدوش */ }
-  }
-  return null;
-}
-
 export function getSessionUser(): User | null {
-  const s = readSession();
-  if (!s) return null;
-  if (Date.now() > s.exp) { logout(); return null; }
-  const u = db.users.find(x => x.id === s.userId);
-  if (!u || !u.active) { logout(); return null; }
-  return u;
+  try {
+    const raw = localStorage.getItem(SES_KEY);
+    if (!raw) return null;
+    const { userId } = JSON.parse(raw);
+    return db.users.find(u => u.id === userId) || null;
+  } catch { return null; }
 }
-
-export async function login(username: string, pass: string, remember = true): Promise<User> {
+export function login(username: string, pass: string): User {
   const u = db.users.find(x => x.username === username.trim());
-  const ok = u ? await verifyPassword(pass, u.salt, u.passHash) : false;
-  if (!u || !ok) throw new Error("نام کاربری یا رمز عبور اشتباه است");
+  if (!u || u.pass !== pass) throw new Error("نام کاربری یا رمز عبور اشتباه است");
   if (!u.active) throw new Error("این حساب کاربری غیرفعال شده است");
-  const store = remember ? localStorage : sessionStorage;
-  sessionStores().forEach(s => s.removeItem(SES_KEY));
-  store.setItem(SES_KEY, JSON.stringify({ userId: u.id, exp: Date.now() + SESSION_TTL_MS }));
+  localStorage.setItem(SES_KEY, JSON.stringify({ userId: u.id }));
   mutate(() => { }, { action: "LOGIN", entity: "Users", detail: `ورود «${u.name}» به سامانه` });
   return u;
 }
-export function logout() { sessionStores().forEach(s => s.removeItem(SES_KEY)); emit(); }
-
-/** ذخیره کاربر با رمز جدید (اختیاری) — رمز فقط به شکل hash نگهداری می‌شود */
-export async function saveUser(user: User, newPass?: string): Promise<void> {
-  let next = user;
-  if (newPass) {
-    const salt = randomSalt();
-    next = { ...user, salt, passHash: await hashPassword(newPass, salt) };
-  }
-  const existing = db.users.find(x => x.id === next.id);
-  if (!existing && !newPass) throw new Error("برای کاربر جدید تعیین رمز عبور الزامی است");
-  mutate(d => {
-    const i = d.users.findIndex(x => x.id === next.id);
-    if (i >= 0) d.users[i] = next; else d.users.push(next);
-  }, {
-    action: existing ? "UPDATE" : "INSERT", entity: "Users",
-    detail: `${existing ? "ویرایش" : "ایجاد"} کاربر «${next.name}»${newPass ? " همراه با تغییر رمز عبور" : ""}`,
-  });
-}
+export function logout() { localStorage.removeItem(SES_KEY); emit(); }
 
 /* ── Permissions (بند ۱۹) ── */
 export const can = (key: string): boolean => {
@@ -197,14 +155,14 @@ export function exportBackup() {
   mutate(() => { }, { action: "BACKUP", entity: "Backups", detail: "پشتیبان‌گیری دستی کامل از پایگاه داده" });
 }
 export function importBackup(text: string): boolean {
-  let parsed: unknown;
-  try { parsed = JSON.parse(text); } catch { return false; }
-  const clean = validateDB(parsed);
-  if (!clean) return false;
-  db = { ...clean, v: SEED_V };
-  persist(); emit();
-  mutate(() => { }, { action: "BACKUP", entity: "Backups", detail: "بازیابی پایگاه داده از فایل پشتیبان" });
-  return true;
+  try {
+    const d = JSON.parse(text) as DB;
+    if (!d || !Array.isArray(d.groups) || !Array.isArray(d.controls)) return false;
+    db = { ...d, v: SEED_V };
+    persist(); emit();
+    mutate(() => { }, { action: "BACKUP", entity: "Backups", detail: "بازیابی پایگاه داده از فایل پشتیبان" });
+    return true;
+  } catch { return false; }
 }
 export function resetAll() {
   localStorage.removeItem(DB_KEY);
