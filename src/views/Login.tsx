@@ -8,12 +8,6 @@ import { dateTitle, todayKey, nowHMS, fa } from "../lib/jalali";
 
 export const COVER_IMG = "https://image.qwenlm.ai/generated-images/14b7f632-567e-4ab6-9450-1f555a076498/_result.png";
 
-const QUICK = [
-  { u: "admin", p: "admin123", label: "مدیر سیستم" },
-  { u: "supervisor", p: "1234", label: "سرپرست نت" },
-  { u: "technician", p: "1234", label: "تکنسین" },
-  { u: "auditor", p: "1234", label: "ممیز" },
-];
 
 export default function Login({ onLogin }: { onLogin: (u: User) => void }) {
   const db = useDB();
@@ -27,13 +21,11 @@ export default function Login({ onLogin }: { onLogin: (u: User) => void }) {
   useNow(1000);
   const online = typeof navigator !== "undefined" ? navigator.onLine : true;
 
-  const doLogin = (u = username, p = pass) => {
+  const doLogin = async () => {
     setErr(""); setBusy(true);
-    setTimeout(() => {
-      try { onLogin(login(u, p)); }
-      catch (e: any) { setErr(e.message); }
-      finally { setBusy(false); }
-    }, 450);
+    try { onLogin(await login(username, pass, remember)); }
+    catch (e) { setErr(e instanceof Error ? e.message : "ورود ناموفق بود"); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -88,19 +80,6 @@ export default function Login({ onLogin }: { onLogin: (u: User) => void }) {
             </Btn>
           </form>
 
-          <div className="mt-7 max-w-sm">
-            <div className="flex items-center gap-3 text-[11px] text-mut font-bold mb-2.5">
-              <span className="h-px bg-line flex-1" />ورود سریع نمایشی<span className="h-px bg-line flex-1" />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {QUICK.map(q => (
-                <button key={q.u} onClick={() => { setUsername(q.u); setPass(q.p); doLogin(q.u, q.p); }}
-                  className="pressable text-xs font-bold border border-line rounded-full px-3.5 py-1.5 text-mut hover:text-acc hover:border-acc/50 transition-colors">
-                  {q.label}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
 
         <div className="mt-10 a-fadeup" style={{ animationDelay: "200ms" }}>

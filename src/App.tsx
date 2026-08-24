@@ -12,7 +12,18 @@ import Manage from "./views/Manage";
 import Settings from "./views/Settings";
 import { useDB, getSessionUser, logout, can, flushSync, printBus, toastBus, eqById, groupById, type PrintPayload } from "./lib/store";
 import type { User } from "./lib/types";
+import { sanitizeColor } from "./lib/validate";
 import { dateTitle, todayKey, nowHMS, fa } from "./lib/jalali";
+
+/** دسترسی لازم برای هر مسیر — رندر مستقیم مسیرها هم باید بررسی شود */
+const ROUTE_PERM: Record<string, string> = {
+  dashboard: "dashboard:view",
+  control: "control:view",
+  form: "control:view",
+  reports: "reports:view",
+  manage: "equipment:view",
+  settings: "settings:view",
+};
 
 type Route = { name: string; params: any; n: number };
 
@@ -31,8 +42,9 @@ export default function App() {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = db.theme || "industrial";
-    if (db.branding.primary) root.style.setProperty("--acc", db.branding.primary);
-    if (db.branding.radius != null) root.style.setProperty("--radius", `${db.branding.radius}px`);
+    root.style.setProperty("--acc", sanitizeColor(db.branding.primary, "#f5a623"));
+    const radius = Number(db.branding.radius);
+    if (Number.isFinite(radius)) root.style.setProperty("--radius", `${Math.min(Math.max(radius, 0), 32)}px`);
   }, [db.theme, db.branding.primary, db.branding.radius]);
 
   /* شبکه + موتور Sync */
@@ -58,6 +70,8 @@ export default function App() {
   }, []);
 
   const nav = (name: string, params: any = {}) => {
+    const perm = ROUTE_PERM[name];
+    if (perm && !can(perm)) { toastBus.send("دسترسی لازم برای این بخش را ندارید", "err"); return; }
     setRoute(r => ({ name, params, n: r.n + 1 }));
     setSideOpen(false); setBellOpen(false);
   };
@@ -179,7 +193,7 @@ export default function App() {
               </button>
               {userMenu && (
                 <div className="absolute left-0 mt-2 w-52 card a-pop p-2 z-50">
-                  <button onClick={() => { nav("settings"); setUserMenu(false); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-panel2 text-right text-sm"><Icon name="cog" size={16} className="text-mut" />تنظیمات</button>
+                  {can("settings:view") && <button onClick={() => { nav("settings"); setUserMenu(false); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-panel2 text-right text-sm"><Icon name="cog" size={16} className="text-mut" />تنظیمات</button>}
                   <button onClick={() => { logout(); setUser(null); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-nok/10 text-right text-sm text-nok"><Icon name="logout" size={16} />خروج</button>
                 </div>
               )}
@@ -188,12 +202,14 @@ export default function App() {
         </header>
 
         <main className="flex-1 p-4 lg:p-6" onClick={() => { setBellOpen(false); setUserMenu(false); }}>
-          {route.name === "dashboard" && <Dashboard key={route.n} user={user} nav={nav} />}
-          {route.name === "control" && <Control key={route.n} user={user} nav={nav} />}
-          {route.name === "form" && <ControlForm key={route.n} user={user} nav={nav} params={route.params} />}
-          {route.name === "reports" && <Reports key={route.n} user={user} nav={nav} params={route.params} />}
-          {route.name === "manage" && <Manage key={route.n} user={user} params={route.params} />}
-          {route.name === "settings" && <Settings user={user} />}
+          {!can(ROUTE_PERM[route.name] || "") ? <NoAccess /> : <>
+            {route.name === "dashboard" && <Dashboard key={route.n} user={user} nav={nav} />}
+            {route.name === "control" && <Control key={route.n} user={user} nav={nav} />}
+            {route.name === "form" && <ControlForm key={route.n} user={user} nav={nav} params={route.params} />}
+            {route.name === "reports" && <Reports key={route.n} user={user} nav={nav} params={route.params} />}
+            {route.name === "manage" && <Manage key={route.n} user={user} params={route.params} />}
+            {route.name === "settings" && <Settings user={user} />}
+          </>}
           <footer className="mt-10 pt-4 border-t border-line flex flex-wrap items-center gap-2 text-[11px] text-mut">
             <Logo size={18} />
             <span>{db.branding.footer}</span>
@@ -217,6 +233,16 @@ export default function App() {
           </div>,
         document.getElementById("print-root")!
       )}
+    </div>
+  );
+}
+
+function NoAccess() {
+  return (
+    <div className="card p-8 text-center">
+      <span className="w-12 h-12 mx-auto rounded-xl bg-nok/12 text-nok border border-nok/25 flex items-center justify-center mb-3"><Icon name="lock" size={22} /></span>
+      <div className="font-disp text-lg">دسترسی مجاز نیست</div>
+      <p className="text-xs text-mut mt-1">برای مشاهده این بخش با مدیر سیستم تماس بگیرید.</p>
     </div>
   );
 }
