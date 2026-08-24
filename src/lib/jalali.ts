@@ -118,6 +118,20 @@ export const addDays = (k: string, n: number): string => {
   return (() => { const r = d2j(j2d(jy, jm, jd) + n); return jKey(r.jy, r.jm, r.jd); })();
 };
 
+/** کلیدهای روزهای یک بازه (شامل دو سر بازه) با سقف ایمنی */
+export const dayKeys = (fromKey: string, toKey: string, cap = 32): string[] => {
+  const out: string[] = [];
+  let k = fromKey;
+  while (k <= toKey && out.length < cap) { out.push(k); k = addDays(k, 1); }
+  return out;
+};
+
+/** برچسب کوتاه «ماه/روز» برای محورهای نمودار */
+export const shortDayLabel = (k: string): string => {
+  const { jm, jd } = parseKey(k);
+  return `${jm}/${jd}`;
+};
+
 export const nowHM = () => {
   const n = new Date();
   return `${p2(n.getHours())}:${p2(n.getMinutes())}`;

@@ -1,12 +1,11 @@
 /* ── داشبورد ماژولار و شخصی‌سازی‌پذیر (بند ۱۴ سند) ── */
 import { useMemo, useState } from "react";
 import { Icon } from "../components/icons";
-import { Badge, Btn, BarChart, CountUp, Donut, LineChart, Modal, Reveal, Select, JRangePicker, Seg, StatusBadge, EmptyState } from "../components/ui";
+import { Badge, Btn, BarChart, CHART_PALETTE, CountUp, Donut, LineChart, Modal, ProgressBar, Reveal, Select, JRangePicker, Seg, StatusBadge, EmptyState, softTones } from "../components/ui";
 import { mutate, useDB, userGroupVisible, eqById, userById, groupById, lastOpHours } from "../lib/store";
-import type { DashLayout, User, DB } from "../lib/types";
-import { addDays, todayKey, fa, parseKey, dateTitle } from "../lib/jalali";
-
-const PALETTE = ["#f5a623", "#4cc3d9", "#e5484d", "#33b474", "#a78bfa", "#f472b6", "#94a3b8", "#fb923c"];
+import { LOG_ACTION_ICON, LOG_ACTION_TONE, type DashLayout, type User, type DB } from "../lib/types";
+import { addDays, todayKey, fa, dayKeys, shortDayLabel, dateTitle } from "../lib/jalali";
+import { countBy } from "../lib/utils";
 
 const WIDGET_META: Record<string, { title: string; icon: string }> = {
   kpis: { title: "شاخص‌های کلیدی", icon: "activity" },
@@ -112,9 +111,7 @@ export default function Dashboard({ user, nav }: { user: User; nav: (route: stri
                   <span className="flex items-center gap-2 font-semibold"><Icon name={g.icon} size={16} className="text-acc" />{g.name}</span>
                   <span className="tabnums text-xs text-mut">{fa(done)}/{fa(eqs.length)} · {fa(pct)}٪</span>
                 </div>
-                <div className="h-2 rounded-full bg-panel2 overflow-hidden border border-line">
-                  <div className={`h-full rounded-full transition-all duration-700 ${pct === 100 ? "bg-ok" : pct > 0 ? "bg-acc" : "bg-line2"}`} style={{ width: `${pct}%` }} />
-                </div>
+                <ProgressBar pct={pct} tone={pct === 100 ? "bg-ok" : pct > 0 ? "bg-acc" : "bg-line2"} />
               </button>
             );
           })}
@@ -131,23 +128,20 @@ export default function Dashboard({ user, nav }: { user: User; nav: (route: stri
       return <BarChart data={rows} aLabel="سالم (OK)" bLabel="انحراف (NOK)" onBar={l => drill("daily", { shift: db.shifts.find(s => s.name.replace(" (شب)", "") === l)?.id || "" })} />;
     },
     trend: () => {
-      const days: string[] = []; let k = flt.from; let guard = 0;
-      while (k <= flt.to && guard < 32) { days.push(k); k = addDays(k, 1); guard++; }
+      const days = dayKeys(flt.from, flt.to);
       const nokSeries = days.map(dk => data.controls.filter(c => c.dateKey === dk && c.status === "nok").length);
       const allSeries = days.map(dk => data.controls.filter(c => c.dateKey === dk).length);
-      return <LineChart labels={days.map(d => { const p = parseKey(d); return `${p.jm}/${p.jd}`; })}
+      return <LineChart labels={days.map(shortDayLabel)}
         series={[{ name: "کل کنترل‌ها", color: "#4cc3d9", points: allSeries }, { name: "انحرافات (NOK)", color: "#e5484d", points: nokSeries }]} />;
     },
     failLoc: () => {
-      const m = new Map<string, number>();
-      data.failItems.forEach(f => m.set(f.failLocId, (m.get(f.failLocId) || 0) + 1));
-      const slices = db.failLocs.map((fl, i) => ({ label: fl.name, value: m.get(fl.id) || 0, color: PALETTE[i % PALETTE.length] })).filter(s => s.value > 0);
+      const m = countBy(data.failItems, f => f.failLocId);
+      const slices = db.failLocs.map((fl, i) => ({ label: fl.name, value: m.get(fl.id) || 0, color: CHART_PALETTE[i % CHART_PALETTE.length] })).filter(s => s.value > 0);
       return slices.length ? <Donut slices={slices} centerLabel="خرابی" onSlice={() => drill("nok")} /> : <EmptyState icon="check" title="بدون انحراف در بازه" sub="هیچ مورد NOK ثبت نشده است" />;
     },
     failGroup: () => {
-      const m = new Map<string, number>();
-      data.failItems.forEach(f => m.set(f.groupId, (m.get(f.groupId) || 0) + 1));
-      const slices = db.groups.map((g, i) => ({ label: g.name, value: m.get(g.id) || 0, color: PALETTE[i % PALETTE.length] })).filter(s => s.value > 0);
+      const m = countBy(data.failItems, f => f.groupId);
+      const slices = db.groups.map((g, i) => ({ label: g.name, value: m.get(g.id) || 0, color: CHART_PALETTE[i % CHART_PALETTE.length] })).filter(s => s.value > 0);
       return slices.length ? <Donut slices={slices} centerLabel="خرابی" onSlice={l => drill("nok", { group: db.groups.find(g => g.name === l)?.id || "" })} /> : <EmptyState icon="check" title="بدون انحراف در بازه" />;
     },
     hours: () => {
@@ -212,7 +206,7 @@ export default function Dashboard({ user, nav }: { user: User; nav: (route: stri
               <span className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-disp shrink-0 ${i === 0 && r.n > 0 ? "bg-acc text-accink" : "bg-panel2 text-mut border border-line"}`}>{r.t.name.slice(0, 1)}</span>
               <div className="flex-1 min-w-0">
                 <div className="flex justify-between text-xs mb-1"><span className="font-bold truncate">{r.t.name}</span><span className="tabnums text-mut">{fa(r.n)} بازدید {r.nok > 0 && <b className="text-nok">· {fa(r.nok)} NOK</b>}</span></div>
-                <div className="h-1.5 bg-panel2 rounded-full overflow-hidden"><div className="h-full bg-acc rounded-full transition-all duration-700" style={{ width: `${(r.n / max) * 100}%` }} /></div>
+                <ProgressBar thin pct={(r.n / max) * 100} tone="bg-acc" className="!border-0" />
               </div>
             </div>
           ))}
@@ -223,8 +217,8 @@ export default function Dashboard({ user, nav }: { user: User; nav: (route: stri
       <div className="space-y-1">
         {db.logs.slice(0, 8).map(l => (
           <div key={l.id} className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-panel2/60 transition-colors">
-            <span className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 border ${l.action === "DELETE" || l.action === "CANCEL" ? "bg-nok/10 text-nok border-nok/25" : l.action === "EXPORT" ? "bg-info/10 text-info border-info/25" : l.action === "LOGIN" ? "bg-acc/10 text-acc border-acc/25" : "bg-ok/10 text-ok border-ok/25"}`}>
-              <Icon name={l.action === "EXPORT" ? "download" : l.action === "LOGIN" ? "key" : l.action === "DELETE" || l.action === "CANCEL" ? "trash" : l.action === "SYNC" ? "sync" : l.action === "BACKUP" ? "database" : "edit"} size={13} />
+            <span className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 border ${softTones[LOG_ACTION_TONE[l.action]]}`}>
+              <Icon name={LOG_ACTION_ICON[l.action]} size={13} />
             </span>
             <div className="flex-1 min-w-0">
               <div className="text-xs font-semibold truncate">{l.detail}</div>

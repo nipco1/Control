@@ -1,12 +1,12 @@
 /* ── ماژول گزارش‌گیری جامع (بند ۱۵ سند) — ۵ سربرگ، List + Chart ── */
 import { useMemo, useState } from "react";
 import { Icon } from "../components/icons";
-import { Badge, Btn, BarChart, Donut, EmptyState, Field, JRangePicker, LineChart, Modal, Reveal, Seg, Select, StatusBadge, Tabs, download, styleTag } from "../components/ui";
+import { Badge, Btn, BarChart, CHART_PALETTE, Donut, EmptyState, Field, JRangePicker, LineChart, Modal, ProgressBar, Reveal, Seg, Select, StatusBadge, Tabs, styleTag } from "../components/ui";
 import { useDB, userGroupVisible, eqById, groupById, userById, shiftById, mutate, toast, can, saveFilter, deleteFilter, printBus, defaultFilters } from "../lib/store";
 import type { User, ReportFilters } from "../lib/types";
-import { fa, parseKey, addDays } from "../lib/jalali";
+import { fa, dayKeys, shortDayLabel } from "../lib/jalali";
+import { countBy, downloadCSV } from "../lib/utils";
 
-const PALETTE = ["#f5a623", "#4cc3d9", "#e5484d", "#33b474", "#a78bfa", "#f472b6", "#94a3b8", "#fb923c"];
 const TABS = [
   { id: "daily", label: "گزارش جامع کنترل روزانه", icon: "clipboard" },
   { id: "nok", label: "خرابی‌ها و انحرافات (NOK)", icon: "alert" },
@@ -92,7 +92,7 @@ export default function Reports({ user, nav, params }: { user: User; nav: (r: st
       const tot = Math.max(1, byGroupNok.reduce((a, x) => a + x.v, 0));
       rows = byGroupNok.map(x => [x.label, String(x.v), `${Math.round((x.v / tot) * 100)}%`]);
     }
-    download(`nipco-${tab}-${flt.from.replace(/\//g, "")}-${flt.to.replace(/\//g, "")}.csv`, [headers.join(","), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(","))].join("\n"));
+    downloadCSV(`nipco-${tab}-${flt.from.replace(/\//g, "")}-${flt.to.replace(/\//g, "")}.csv`, headers, rows);
     mutate(() => { }, { action: "EXPORT", entity: "Reports", detail: `خروجی Excel گزارش «${TABS.find(t => t.id === tab)?.label}» با فیلتر فعال` });
     toast("فایل Excel با فیلترهای فعال تولید شد", "ok");
   };
@@ -114,8 +114,7 @@ export default function Reports({ user, nav, params }: { user: User; nav: (r: st
   };
 
   /* ── محاسبات تب‌ها ── */
-  const days: string[] = [];
-  { let k = flt.from, g = 0; while (k <= flt.to && g < 32) { days.push(k); k = addDays(k, 1); g++; } }
+  const days = dayKeys(flt.from, flt.to);
 
   const perfRows = useMemo(() => {
     const techs = db.users.filter(u => ["technician", "engineer", "supervisor"].includes(u.role));
@@ -134,19 +133,17 @@ export default function Reports({ user, nav, params }: { user: User; nav: (r: st
   }, [controls, db]);
 
   const byGroupNok = useMemo(() => {
-    const m = new Map<string, number>();
-    nokRows.forEach(r => m.set(r.eq.groupId, (m.get(r.eq.groupId) || 0) + 1));
+    const m = countBy(nokRows, r => r.eq.groupId);
     return groups.map(g => ({ id: g.id, label: g.name, v: m.get(g.id) || 0 })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
   }, [nokRows, groups]);
 
   const byLocNok = useMemo(() => {
-    const m = new Map<string, number>();
-    nokRows.forEach(r => m.set(r.v.failLocId || "fl-other", (m.get(r.v.failLocId || "fl-other") || 0) + 1));
-    return db.failLocs.map((f, i) => ({ label: f.name, value: m.get(f.id) || 0, color: PALETTE[i % PALETTE.length] })).filter(s => s.value > 0);
+    const m = countBy(nokRows, r => r.v.failLocId || "fl-other");
+    return db.failLocs.map((f, i) => ({ label: f.name, value: m.get(f.id) || 0, color: CHART_PALETTE[i % CHART_PALETTE.length] })).filter(s => s.value > 0);
   }, [nokRows, db]);
 
   const trendSeries = useMemo(() => ({
-    labels: days.map(d => { const p = parseKey(d); return `${p.jm}/${p.jd}`; }),
+    labels: days.map(shortDayLabel),
     nok: days.map(dk => controls.filter(c => c.dateKey === dk && c.status === "nok").length),
     all: days.map(dk => controls.filter(c => c.dateKey === dk && c.status !== "cancelled").length),
   }), [controls, flt]); // eslint-disable-line
@@ -250,7 +247,7 @@ export default function Reports({ user, nav, params }: { user: User; nav: (r: st
       ) : (
         <div className="grid lg:grid-cols-2 gap-4">
           <div className="card p-4"><h3 className="font-disp mb-2">OK / NOK روزانه بازه</h3>
-            <BarChart data={days.slice(-14).map(dk => ({ label: (() => { const p = parseKey(dk); return `${p.jm}/${p.jd}`; })(), a: controls.filter(c => c.dateKey === dk && c.status === "completed").length, b: controls.filter(c => c.dateKey === dk && c.status === "nok").length }))} aLabel="سالم" bLabel="انحراف" /></div>
+            <BarChart data={days.slice(-14).map(dk => ({ label: shortDayLabel(dk), a: controls.filter(c => c.dateKey === dk && c.status === "completed").length, b: controls.filter(c => c.dateKey === dk && c.status === "nok").length }))} aLabel="سالم" bLabel="انحراف" /></div>
           <div className="card p-4"><h3 className="font-disp mb-2">تحقق بازدید به تفکیک گروه (امروز)</h3>
             <div className="space-y-3 pt-2">
               {groups.map(g => {
@@ -259,7 +256,7 @@ export default function Reports({ user, nav, params }: { user: User; nav: (r: st
                 const pct = eqs.length ? Math.min(100, Math.round((done / eqs.length) * 100)) : 0;
                 return <div key={g.id}>
                   <div className="flex justify-between text-xs mb-1"><span className="font-bold">{g.name}</span><span className="tabnums text-mut">{fa(pct)}٪</span></div>
-                  <div className="h-2 rounded-full bg-panel2 border border-line overflow-hidden"><div className={`h-full ${pct >= 100 ? "bg-ok" : "bg-acc"} transition-all duration-700`} style={{ width: `${pct}%` }} /></div>
+                  <ProgressBar pct={pct} />
                 </div>;
               })}
             </div>
@@ -357,10 +354,10 @@ export default function Reports({ user, nav, params }: { user: User; nav: (r: st
         ) : (
           <div className="card p-4">
             <h3 className="font-disp mb-3">روند ساعت کارکرد تجهیزات (۵ تجهیز برتر بازه)</h3>
-            <LineChart labels={days.map(d => { const p = parseKey(d); return `${p.jm}/${p.jd}`; })}
+            <LineChart labels={days.map(shortDayLabel)}
               series={eqIds.map((id, i) => ({
                 name: eqById(db, id)?.name.slice(0, 14) || id,
-                color: PALETTE[i % PALETTE.length],
+                color: CHART_PALETTE[i % CHART_PALETTE.length],
                 points: days.map(dk => { const recs = db.opHours.filter(r => r.equipmentId === id && r.dateKey <= dk); return recs.length ? recs[recs.length - 1]?.hours || 0 : 0; }).map((v: number) => Math.round(v - Math.min(...days.map(dk2 => { const rr = db.opHours.filter(r => r.equipmentId === id && r.dateKey <= dk2); return rr.length ? rr[0].hours : v; })))) ,
               }))} height={230} />
           </div>

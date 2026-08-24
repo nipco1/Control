@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { DB, User, ID, DailyControl, Draft, ActivityLog, ReportFilters, Equipment, Checklist, ChecklistSection, ChecklistItem, OpHoursRecord } from "./types";
 import { seedDB, SEED_V } from "./seed";
 import { todayKey, nowHM, todayJ } from "./jalali";
+import { downloadFile, upsertById } from "./utils";
 
 const DB_KEY = "nipco-daily-control-db";
 const SES_KEY = "nipco-session";
@@ -105,10 +106,7 @@ export function lastOpHours(d: DB, eqId: ID): OpHoursRecord | null {
 
 /* ── Controls & Drafts ── */
 export function saveDraft(draft: Draft) {
-  mutate(d => {
-    const i = d.drafts.findIndex(x => x.id === draft.id);
-    if (i >= 0) d.drafts[i] = draft; else d.drafts.unshift(draft);
-  });
+  mutate(d => { upsertById(d.drafts, draft, "unshift"); });
 }
 export function deleteDraft(id: ID) {
   mutate(d => { d.drafts = d.drafts.filter(x => x.id !== id); },
@@ -118,8 +116,7 @@ export function deleteDraft(id: ID) {
 export function submitControl(control: DailyControl, opRec?: Omit<OpHoursRecord, "id">) {
   const offline = typeof navigator !== "undefined" && !navigator.onLine;
   mutate(d => {
-    const i = d.controls.findIndex(c => c.id === control.id);
-    if (i >= 0) d.controls[i] = control; else d.controls.unshift(control);
+    upsertById(d.controls, control, "unshift");
     d.drafts = d.drafts.filter(x => !(x.equipmentId === control.equipmentId && x.dateKey === control.dateKey));
     if (opRec) d.opHours.unshift({ ...opRec, id: uid() });
     if (offline) {
@@ -146,12 +143,7 @@ export function flushSync() {
 
 /* ── Backup / Restore (بند ۲۲) ── */
 export function exportBackup() {
-  const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `nipco-backup-${todayKey().replace(/\//g, "-")}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  downloadFile(`nipco-backup-${todayKey().replace(/\//g, "-")}.json`, JSON.stringify(db, null, 2), "application/json");
   mutate(() => { }, { action: "BACKUP", entity: "Backups", detail: "پشتیبان‌گیری دستی کامل از پایگاه داده" });
 }
 export function importBackup(text: string): boolean {
@@ -208,8 +200,4 @@ export const defaultFilters = (): ReportFilters => {
   const t = todayJ();
   const from = `${t.jy}/${String(t.jm).padStart(2, "0")}/01`;
   return { from, to: todayKey(), shift: "", tech: "", group: "", equipment: "", status: "", source: "" };
-};
-
-export const STATUS_TONE: Record<string, "ok" | "nok" | "warn" | "mut" | "info"> = {
-  completed: "ok", nok: "nok", inprogress: "warn", cancelled: "mut", draft: "info",
 };

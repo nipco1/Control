@@ -143,3 +143,25 @@ export const STATUS_FA: Record<ControlStatus | "draft", string> = {
   nok: "دارای انحراف (NOK)",
   cancelled: "ابطال‌شده",
 };
+
+export type Tone = "ok" | "nok" | "warn" | "mut" | "info" | "acc";
+
+export const STATUS_TONE: Record<ControlStatus | "draft", Tone> = {
+  completed: "ok", nok: "nok", inprogress: "warn", cancelled: "mut", draft: "info",
+};
+
+export const EQ_STATUS_FA: Record<Equipment["status"], string> = {
+  active: "فعال", repair: "در حال تعمیر", retired: "از رده خارج",
+};
+export const EQ_STATUS_TONE: Record<Equipment["status"], Tone> = {
+  active: "ok", repair: "warn", retired: "nok",
+};
+
+export const LOG_ACTION_TONE: Record<ActivityLog["action"], Tone> = {
+  INSERT: "ok", UPDATE: "ok", SYNC: "ok", BACKUP: "ok",
+  DELETE: "nok", CANCEL: "nok", EXPORT: "info", LOGIN: "acc",
+};
+export const LOG_ACTION_ICON: Record<ActivityLog["action"], string> = {
+  INSERT: "edit", UPDATE: "edit", DELETE: "trash", CANCEL: "trash",
+  LOGIN: "key", EXPORT: "download", SYNC: "sync", BACKUP: "database",
+};

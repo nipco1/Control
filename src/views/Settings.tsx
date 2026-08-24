@@ -1,9 +1,10 @@
 /* ── تنظیمات سامانه (بندهای ۱۳، ۱۶، ۱۷، ۲۰، ۲۱، ۲۲ سند) ── */
 import { Fragment, useRef, useState } from "react";
 import { Icon, Logo } from "../components/icons";
-import { Badge, Btn, Confirm, EmptyState, Field, Modal, Reveal, Select, Tabs, Toggle, download } from "../components/ui";
+import { Badge, Btn, Confirm, EmptyState, Field, IconBtn, Modal, Reveal, Select, Tabs, Toggle } from "../components/ui";
 import { useDB, mutate, toast, can, exportBackup, importBackup, resetAll, lastOpHours, uid } from "../lib/store";
-import { ROLE_NAMES, type RoleId, type User } from "../lib/types";
+import { LOG_ACTION_TONE, ROLE_NAMES, type RoleId, type User } from "../lib/types";
+import { downloadCSV, upsertById } from "../lib/utils";
 import { fa, todayKey, nowHM, todayJ } from "../lib/jalali";
 import { COVER_IMG } from "./Login";
 
@@ -63,12 +64,10 @@ export default function Settings({ user }: { user: User }) {
                     <td><Badge tone={u.active ? "ok" : "nok"}>{u.active ? "فعال" : "غیرفعال"}</Badge></td>
                     {isAdmin && <td>
                       <div className="flex gap-0.5">
-                        <button className="p-1.5 rounded-md hover:bg-panel2 text-mut hover:text-acc" onClick={() => setUModal(u)}><Icon name="edit" size={15} /></button>
+                        <IconBtn icon="edit" onClick={() => setUModal(u)} />
                         {u.id !== user.id && (
-                          <button className="p-1.5 rounded-md hover:bg-panel2 text-mut hover:text-warn" title="فعال/غیرفعال"
-                            onClick={() => mutate(d => { const x = d.users.find(y => y.id === u.id)!; x.active = !x.active; }, { action: "UPDATE", entity: "Users", detail: `${u.active ? "غیرفعال" : "فعال"}‌سازی کاربر «${u.name}»` })}>
-                            <Icon name={u.active ? "eye" : "check"} size={15} />
-                          </button>
+                          <IconBtn icon={u.active ? "eye" : "check"} tone="warn" title="فعال/غیرفعال"
+                            onClick={() => mutate(d => { const x = d.users.find(y => y.id === u.id)!; x.active = !x.active; }, { action: "UPDATE", entity: "Users", detail: `${u.active ? "غیرفعال" : "فعال"}‌سازی کاربر «${u.name}»` })} />
                         )}
                       </div>
                     </td>}
@@ -304,7 +303,7 @@ function UserModal({ init, onClose }: { init: User | null; onClose: () => void }
     <Modal open onClose={onClose} title={init ? "ویرایش کاربر" : "کاربر جدید"} wide footer={
       <>
         <Btn kind="primary" disabled={!u.name.trim() || !u.username.trim()} onClick={() => {
-          mutate(d => { const i = d.users.findIndex(x => x.id === u.id); if (i >= 0) d.users[i] = u; else d.users.push(u); },
+          mutate(d => { upsertById(d.users, u); },
             { action: init ? "UPDATE" : "INSERT", entity: "Users", detail: `${init ? "ویرایش" : "ایجاد"} کاربر «${u.name}» با نقش ${ROLE_NAMES[u.role]}` });
           toast("کاربر ذخیره شد", "ok"); onClose();
         }}><Icon name="save" size={16} />ذخیره کاربر</Btn>
@@ -355,8 +354,8 @@ function LogsTab() {
         <span className="text-xs text-mut tabnums">{fa(logs.length)} رویداد</span>
         <span className="flex-1" />
         <Btn kind="outline" size="sm" onClick={() => {
-          download("nipco-audit-log.csv", [["تاریخ", "زمان", "کاربر", "عملیات", "موجودیت", "شرح", "IP"].join(","),
-          ...logs.map(l => [l.dateKey, l.time, l.userName, l.action, l.entity, `"${l.detail}"`, l.ip].join(","))].join("\n"));
+          downloadCSV("nipco-audit-log.csv", ["تاریخ", "زمان", "کاربر", "عملیات", "موجودیت", "شرح", "IP"],
+            logs.map(l => [l.dateKey, l.time, l.userName, l.action, l.entity, l.detail, l.ip]));
           mutate(() => { }, { action: "EXPORT", entity: "ActivityLogs", detail: "خروجی Excel لاگ فعالیت‌ها" });
           toast("خروجی لاگ‌ها تولید شد", "ok");
         }}><Icon name="download" size={14} />Excel</Btn>
@@ -370,7 +369,7 @@ function LogsTab() {
                 <tr key={l.id}>
                   <td className="tabnums whitespace-nowrap" dir="ltr">{l.dateKey} - {l.time}</td>
                   <td className="font-semibold">{l.userName}</td>
-                  <td><Badge tone={l.action === "DELETE" || l.action === "CANCEL" ? "nok" : l.action === "EXPORT" ? "info" : l.action === "LOGIN" ? "acc" : "ok"}>{l.action}</Badge></td>
+                  <td><Badge tone={LOG_ACTION_TONE[l.action]}>{l.action}</Badge></td>
                   <td className="text-mut text-xs">{l.entity}</td>
                   <td className="text-xs">{l.detail}</td>
                   <td className="tabnums text-mut text-xs" dir="ltr">{l.ip}</td>
