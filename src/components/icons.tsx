@@ -60,6 +60,10 @@ const S: Record<string, ReactNode> = {
   chevd: <path d="m6 9 6 6 6-6" />,
   expand: <><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></>,
   scan: <><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></>,
+  tree: <><rect x="14" y="3" width="7" height="5" rx="1.2" /><rect x="14" y="10" width="7" height="5" rx="1.2" /><rect x="14" y="17" width="7" height="4" rx="1.2" /><path d="M6 3v16M6 5.5h8M6 12.5h8M6 19h8" /></>,
+  unlock: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.5-2" /></>,
+  chevr: <path d="m15 6-6 6 6 6" />,
+  command: <path d="M9 3a3 3 0 1 0 0 6h6a3 3 0 1 0 0-6M9 15a3 3 0 1 0 0 6h6a3 3 0 1 0 0-6M9 9h6v6H9z" />,
 };
 
 // آیکون‌های پُرشده اختصاصی گروه‌ها
