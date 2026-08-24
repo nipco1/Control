@@ -1,10 +1,11 @@
 /* ── مدیریت تجهیزات، گروه‌ها و چک‌لیست‌ساز پویا (بندهای ۴، ۵، ۱۱) ── */
 import { useState } from "react";
 import { Icon } from "../components/icons";
-import { Badge, Btn, Confirm, EmptyState, Field, JDatePicker, Modal, QRPattern, Reveal, SearchInput, Select, Tabs, Toggle } from "../components/ui";
+import { Badge, Btn, Confirm, EmptyState, Field, IconBtn, JDatePicker, Modal, QRPattern, Reveal, SearchInput, Select, Tabs, Toggle } from "../components/ui";
 import { useDB, mutate, toast, can, uid } from "../lib/store";
-import type { EquipmentGroup, Equipment, ChecklistItem } from "../lib/types";
+import { EQ_STATUS_FA, EQ_STATUS_TONE, type EquipmentGroup, type Equipment, type ChecklistItem } from "../lib/types";
 import { fa } from "../lib/jalali";
+import { upsertById } from "../lib/utils";
 
 const ICONS = ["press", "robot", "compressor", "forklift", "flame", "zap", "wrench", "gauge", "factory", "box", "cog", "timer", "plug", "database", "shield"];
 
@@ -35,19 +36,13 @@ export default function Manage({ user, params }: { user: any; params: any }) {
   const eqCount = (gid: string) => db.equipments.filter(e => e.groupId === gid).length;
 
   const saveGroup = (g: EquipmentGroup) => {
-    mutate(d => {
-      const i = d.groups.findIndex(x => x.id === g.id);
-      if (i >= 0) d.groups[i] = g; else d.groups.push(g);
-    }, { action: gModal === "new" ? "INSERT" : "UPDATE", entity: "EquipmentGroups", detail: `${gModal === "new" ? "ایجاد" : "ویرایش"} گروه «${g.name}» (${g.code})` });
+    mutate(d => upsertById(d.groups, g), { action: gModal === "new" ? "INSERT" : "UPDATE", entity: "EquipmentGroups", detail: `${gModal === "new" ? "ایجاد" : "ویرایش"} گروه «${g.name}» (${g.code})` });
     toast(`گروه «${g.name}» ذخیره شد`, "ok");
     setGModal(null);
   };
 
   const saveEq = (e: Equipment) => {
-    mutate(d => {
-      const i = d.equipments.findIndex(x => x.id === e.id);
-      if (i >= 0) d.equipments[i] = e; else d.equipments.push(e);
-    }, { action: eModal === "new" ? "INSERT" : "UPDATE", entity: "Equipment", detail: `${eModal === "new" ? "ثبت" : "ویرایش"} تجهیز «${e.name}» (${e.code})` });
+    mutate(d => upsertById(d.equipments, e), { action: eModal === "new" ? "INSERT" : "UPDATE", entity: "Equipment", detail: `${eModal === "new" ? "ثبت" : "ویرایش"} تجهیز «${e.name}» (${e.code})` });
     toast(`تجهیز «${e.name}» ذخیره شد`, "ok");
     setEModal(null);
   };
@@ -93,12 +88,10 @@ export default function Manage({ user, params }: { user: any; params: any }) {
                         <span className="tabnums">اولویت: {fa(g.displayOrder)}</span>
                         <span className="mr-auto flex gap-1">
                           {editable && <>
-                            <button className="p-1.5 rounded-md hover:bg-panel2 text-mut hover:text-acc" onClick={() => setGModal(g)} title="ویرایش"><Icon name="edit" size={15} /></button>
-                            <button className="p-1.5 rounded-md hover:bg-panel2 text-mut hover:text-nok" onClick={() => setGDel(g)} title="حذف"><Icon name="trash" size={15} /></button>
-                            <button className="p-1.5 rounded-md hover:bg-panel2 text-mut hover:text-warn" title={g.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}
-                              onClick={() => { mutate(d => { const x = d.groups.find(y => y.id === g.id)!; x.isActive = !x.isActive; }, { action: "UPDATE", entity: "EquipmentGroups", detail: `${g.isActive ? "غیرفعال" : "فعال"}‌سازی گروه «${g.name}» — سوابق گذشته محفوظ می‌ماند` }); toast(g.isActive ? "گروه غیرفعال شد — از فرم‌های جدید مخفی می‌شود" : "گروه فعال شد", "info"); }}>
-                              <Icon name={g.isActive ? "eye" : "check"} size={15} />
-                            </button>
+                            <IconBtn icon="edit" onClick={() => setGModal(g)} title="ویرایش" />
+                            <IconBtn icon="trash" tone="nok" onClick={() => setGDel(g)} title="حذف" />
+                            <IconBtn icon={g.isActive ? "eye" : "check"} tone="warn" title={g.isActive ? "غیرفعال‌سازی" : "فعال‌سازی"}
+                              onClick={() => { mutate(d => { const x = d.groups.find(y => y.id === g.id)!; x.isActive = !x.isActive; }, { action: "UPDATE", entity: "EquipmentGroups", detail: `${g.isActive ? "غیرفعال" : "فعال"}‌سازی گروه «${g.name}» — سوابق گذشته محفوظ می‌ماند` }); toast(g.isActive ? "گروه غیرفعال شد — از فرم‌های جدید مخفی می‌شود" : "گروه فعال شد", "info"); }} />
                           </>}
                         </span>
                       </div>
@@ -136,13 +129,13 @@ export default function Manage({ user, params }: { user: any; params: any }) {
                         <td className="text-mut text-xs">{e.brand} — {e.model}</td>
                         <td className="text-mut text-xs">{e.capacity}</td>
                         <td className="text-xs tabnums">{e.hall} / {e.line} / {e.area}</td>
-                        <td><Badge tone={e.status === "active" ? "ok" : e.status === "repair" ? "warn" : "nok"}>{e.status === "active" ? "فعال" : e.status === "repair" ? "در حال تعمیر" : "از رده خارج"}</Badge></td>
+                        <td><Badge tone={EQ_STATUS_TONE[e.status]}>{EQ_STATUS_FA[e.status]}</Badge></td>
                         <td>
                           <div className="flex gap-0.5">
-                            <button className="p-1.5 rounded-md hover:bg-panel2 text-mut hover:text-acc" onClick={() => setQr(e)} title="برچسب QR"><Icon name="qr" size={15} /></button>
+                            <IconBtn icon="qr" onClick={() => setQr(e)} title="برچسب QR" />
                             {editable && <>
-                              <button className="p-1.5 rounded-md hover:bg-panel2 text-mut hover:text-acc" onClick={() => setEModal(e)} title="ویرایش"><Icon name="edit" size={15} /></button>
-                              <button className="p-1.5 rounded-md hover:bg-panel2 text-mut hover:text-nok" onClick={() => setEDel(e)} title="حذف"><Icon name="trash" size={15} /></button>
+                              <IconBtn icon="edit" onClick={() => setEModal(e)} title="ویرایش" />
+                              <IconBtn icon="trash" tone="nok" onClick={() => setEDel(e)} title="حذف" />
                             </>}
                           </div>
                         </td>
@@ -211,8 +204,8 @@ export default function Manage({ user, params }: { user: any; params: any }) {
                             <span className="text-sm flex-1">{it.title}</span>
                             {it.type === "numeric" && <span className="text-[11px] text-mut tabnums border border-line rounded-full px-2 py-0.5" dir="ltr">{it.min}–{it.max} {it.unit}</span>}
                             {editable && <>
-                              <button className="p-1.5 rounded-md hover:bg-panel2 text-mut hover:text-acc" onClick={() => setItModal({ secId: sec.id, item: it })}><Icon name="edit" size={14} /></button>
-                              <button className="p-1.5 rounded-md hover:bg-panel2 text-mut hover:text-nok" onClick={() => mutate(d => { d.items = d.items.filter(x => x.id !== it.id); }, { action: "DELETE", entity: "ChecklistItems", detail: `حذف آیتم «${it.title}»` })}><Icon name="trash" size={14} /></button>
+                              <IconBtn icon="edit" size={14} onClick={() => setItModal({ secId: sec.id, item: it })} />
+                              <IconBtn icon="trash" tone="nok" size={14} onClick={() => mutate(d => { d.items = d.items.filter(x => x.id !== it.id); }, { action: "DELETE", entity: "ChecklistItems", detail: `حذف آیتم «${it.title}»` })} />
                             </>}
                           </div>
                         ))}
@@ -353,10 +346,7 @@ function EqModal({ init, onClose, onSave }: { init: Equipment | null; onClose: (
 function ItemModal({ secId, item, onClose }: { secId: string; item?: ChecklistItem; onClose: () => void }) {
   const [it, setIt] = useState<ChecklistItem>(item ? { ...item } : { id: uid(), sectionId: secId, title: "", type: "oknok" });
   const save = () => {
-    mutate(d => {
-      const i = d.items.findIndex(x => x.id === it.id);
-      if (i >= 0) d.items[i] = it; else d.items.push(it);
-    }, { action: item ? "UPDATE" : "INSERT", entity: "ChecklistItems", detail: `${item ? "ویرایش" : "افزودن"} آیتم «${it.title}»` });
+    mutate(d => upsertById(d.items, it), { action: item ? "UPDATE" : "INSERT", entity: "ChecklistItems", detail: `${item ? "ویرایش" : "افزودن"} آیتم «${it.title}»` });
     toast("آیتم ذخیره شد", "ok"); onClose();
   };
   return (

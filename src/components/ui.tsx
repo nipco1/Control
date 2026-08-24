@@ -1,8 +1,11 @@
 /* ── NIPCO Shared UI Kit ── */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./icons";
-import { J_MONTHS, J_WEEK_SHORT, todayJ, todayKey, jKey, monthLen, weekIndex, parseKey, addDays, fa } from "../lib/jalali";
-import { STATUS_FA, type ControlStatus } from "../lib/types";
+import { J_MONTHS, J_WEEK_SHORT, todayJ, todayKey, jKey, monthLen, weekIndex, parseKey, fa } from "../lib/jalali";
+import { STATUS_FA, STATUS_TONE, type ControlStatus } from "../lib/types";
+
+/** پالت مشترک نمودارها */
+export const CHART_PALETTE = ["#f5a623", "#4cc3d9", "#e5484d", "#33b474", "#a78bfa", "#f472b6", "#94a3b8", "#fb923c"];
 
 export const styleTag = (
   <style>{`
@@ -19,12 +22,13 @@ export function useNow(interval = 1000) {
   return Date.now();
 }
 
-export function download(name: string, content: string, mime = "text/csv;charset=utf-8") {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["\uFEFF" + content], { type: mime }));
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(a.href);
+/** بستن پنل‌های شناور با کلیک بیرون از ناحیه */
+export function useClickOutside<T extends HTMLElement>(ref: React.RefObject<T | null>, onOutside: () => void) {
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onOutside(); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, [ref, onOutside]);
 }
 
 /* ── Buttons & Badges ── */
@@ -54,13 +58,45 @@ const badgeTones: Record<string, string> = {
   mut: "bg-panel2 text-mut border-line",
   acc: "bg-acc/15 text-acc border-acc/30",
 };
+/** کلاس‌های آیکون/کارت ملایم بر پایه تُن معنایی */
+export const softTones: Record<string, string> = {
+  ok: "bg-ok/10 text-ok border-ok/25",
+  nok: "bg-nok/10 text-nok border-nok/25",
+  warn: "bg-warn/10 text-warn border-warn/25",
+  info: "bg-info/10 text-info border-info/25",
+  acc: "bg-acc/10 text-acc border-acc/25",
+  mut: "bg-panel2 text-mut border-line",
+};
+
 export function Badge({ tone = "mut", children, className = "" }: { tone?: string; children: ReactNode; className?: string }) {
   return <span className={`inline-flex items-center gap-1.5 border rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${badgeTones[tone] || badgeTones.mut} ${className}`}>{children}</span>;
 }
 
 export function StatusBadge({ status }: { status: ControlStatus | "draft" }) {
-  const tone = { completed: "ok", nok: "nok", inprogress: "warn", cancelled: "mut", draft: "info" }[status];
+  const tone = STATUS_TONE[status];
   return <Badge tone={tone}><span className={`w-1.5 h-1.5 rounded-full ${status === "inprogress" ? "dot-live" : ""} ${tone === "ok" ? "bg-ok" : tone === "nok" ? "bg-nok" : tone === "warn" ? "bg-warn" : "bg-mut"}`} />{STATUS_FA[status]}</Badge>;
+}
+
+const iconBtnTones: Record<string, string> = {
+  acc: "hover:text-acc", nok: "hover:text-nok", warn: "hover:text-warn", ink: "hover:text-ink",
+};
+export function IconBtn({ icon, tone = "acc", size = 15, title, onClick }: {
+  icon: string; tone?: keyof typeof iconBtnTones; size?: number; title?: string; onClick?: () => void;
+}) {
+  return (
+    <button type="button" title={title} onClick={onClick} className={`p-1.5 rounded-md hover:bg-panel2 text-mut ${iconBtnTones[tone]}`}>
+      <Icon name={icon} size={size} />
+    </button>
+  );
+}
+
+export function ProgressBar({ pct, tone, thin, className = "" }: { pct: number; tone?: string; thin?: boolean; className?: string }) {
+  const fill = tone || (pct >= 100 ? "bg-ok" : "bg-acc");
+  return (
+    <div className={`${thin ? "h-1.5" : "h-2"} rounded-full bg-panel2 border border-line overflow-hidden ${className}`}>
+      <div className={`h-full rounded-full transition-all duration-700 ${fill}`} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
+    </div>
+  );
 }
 
 /* ── Form controls ── */
@@ -276,10 +312,7 @@ export function JDatePicker({ value, onChange, clearable, placeholder = "انت�
   const v = value || todayKey();
   const pv = parseKey(v);
   const [view, setView] = useState({ jy: pv.jy, jm: pv.jm });
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h);
-  }, []);
+  useClickOutside(ref, () => setOpen(false));
   useEffect(() => { if (open) { setStaged(value); const p = parseKey(value || todayKey()); setView({ jy: p.jy, jm: p.jm }); } }, [open]); // eslint-disable-line
   return (
     <div className="relative" ref={ref}>
@@ -308,10 +341,7 @@ export function JRangePicker({ from, to, onChange }: { from: string; to: string;
   const ref = useRef<HTMLDivElement>(null);
   const pv = parseKey(from || todayKey());
   const [view, setView] = useState({ jy: pv.jy, jm: pv.jm });
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h);
-  }, []);
+  useClickOutside(ref, () => setOpen(false));
   useEffect(() => { if (open) { setStaged({ from, to }); const p = parseKey(from || todayKey()); setView({ jy: p.jy, jm: p.jm }); } }, [open]); // eslint-disable-line
   const pick = (k: string) => {
     if (!staged.from || (staged.from && staged.to)) setStaged({ from: k, to: "" });
@@ -524,12 +554,4 @@ export function SectionTitle({ children, icon, end }: { children: ReactNode; ico
   );
 }
 
-/* helper: days keys of a jalali month for charts */
-export function monthDaysKeys(fromKey: string, toKey: string, cap = 31): string[] {
-  const out: string[] = [];
-  let k = fromKey;
-  let guard = 0;
-  while (k <= toKey && guard < cap) { out.push(k); k = addDays(k, 1); guard++; }
-  return out;
-}
 export { fa };

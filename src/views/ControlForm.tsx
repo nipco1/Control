@@ -2,7 +2,7 @@
    تک‌صفحه‌ای — بدون Wizard — بدون دکمه «شروع بازدید» — Auto-Save دائمی ── */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon, Logo } from "../components/icons";
-import { Badge, Btn, Confirm, Field, JDatePicker, Modal, Reveal, Select, StatusBadge } from "../components/ui";
+import { Badge, Btn, Confirm, Field, JDatePicker, Modal, ProgressBar, Reveal, Select, StatusBadge } from "../components/ui";
 import { useDB, checklistFor, groupById, eqById, userById, shiftById, saveDraft, deleteDraft, submitControl, cancelControl, lastOpHours, toast, can, uid, printBus } from "../lib/store";
 import type { User, DailyControl, ControlItemValue, ID } from "../lib/types";
 import { todayKey, nowHM, shiftOfTime, fa, dateTitle } from "../lib/jalali";
@@ -239,9 +239,7 @@ export default function ControlForm({ user, nav, params }: { user: User; nav: (r
               <span className="text-mut">پیشرفت تکمیل</span>
               <span className={answered === total ? "text-ok" : "text-acc tabnums"}>{fa(answered)} از {fa(total)} آیتم</span>
             </div>
-            <div className="h-2 rounded-full bg-panel2 border border-line overflow-hidden">
-              <div className={`h-full transition-all duration-500 ${answered === total ? "bg-ok" : "bg-acc"}`} style={{ width: `${(answered / Math.max(1, total)) * 100}%` }} />
-            </div>
+            <ProgressBar pct={(answered / Math.max(1, total)) * 100} tone={answered === total ? "bg-ok" : "bg-acc"} />
           </div>
           {prevDraft && <Btn kind="ghost" onClick={() => setConfirmDel(true)}><Icon name="trash" size={16} />حذف پیش‌نویس</Btn>}
           <Btn kind="primary" size="lg" disabled={!canSubmit} onClick={doSubmit} className="min-w-44">

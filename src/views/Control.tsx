@@ -1,9 +1,9 @@
 /* ── ورود به کنترل روزانه (بند ۶: Scan / Group Hierarchy / Search) ── */
 import { useMemo, useState } from "react";
 import { Icon } from "../components/icons";
-import { Badge, Btn, Confirm, EmptyState, Modal, Reveal, SearchInput, Seg, StatusBadge, QRPattern } from "../components/ui";
+import { Badge, Btn, Confirm, EmptyState, Modal, ProgressBar, Reveal, SearchInput, Seg, StatusBadge, QRPattern } from "../components/ui";
 import { useDB, userGroupVisible, groupById, eqById, deleteDraft, toast } from "../lib/store";
-import type { User, Equipment } from "../lib/types";
+import { EQ_STATUS_FA, EQ_STATUS_TONE, type User, type Equipment } from "../lib/types";
 import { fa, todayKey, dateTitle } from "../lib/jalali";
 
 export default function Control({ user, nav }: { user: User; nav: (r: string, p?: any) => void }) {
@@ -44,8 +44,8 @@ export default function Control({ user, nav }: { user: User; nav: (r: string, p?
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-bold text-[15px]">{e.name}</span>
-                  <Badge tone={e.status === "active" ? "mut" : e.status === "repair" ? "warn" : "nok"}>
-                    {e.status === "active" ? e.code : e.status === "repair" ? "در حال تعمیر" : "از رده خارج"}
+                  <Badge tone={e.status === "active" ? "mut" : EQ_STATUS_TONE[e.status]}>
+                    {e.status === "active" ? e.code : EQ_STATUS_FA[e.status]}
                   </Badge>
                 </div>
                 <div className="text-xs text-mut mt-1 tabnums">{e.code} · {e.brand} {e.model} · {e.hall} / {e.line} / {e.area}</div>
@@ -165,9 +165,7 @@ export default function Control({ user, nav }: { user: User; nav: (r: string, p?
                   <div className="text-xs text-mut mt-1 leading-6 h-6 overflow-hidden">{g.description}</div>
                   <div className="mt-3.5">
                     <div className="flex justify-between text-[11px] text-mut mb-1.5 tabnums"><span>پیشرفت بازدید امروز</span><span>{fa(done)}/{fa(eqs.length)}</span></div>
-                    <div className="h-1.5 rounded-full bg-panel2 border border-line overflow-hidden">
-                      <div className={`h-full transition-all duration-700 ${pct === 100 ? "bg-ok" : "bg-acc"}`} style={{ width: `${pct}%` }} />
-                    </div>
+                    <ProgressBar thin pct={pct} />
                   </div>
                 </button>
               </Reveal>
