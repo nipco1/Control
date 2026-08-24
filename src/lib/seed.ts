@@ -182,14 +182,16 @@ const shifts = [
   { id: "s3", name: "شیفت ۳ (شب)", from: "22:00", to: "06:00" },
 ];
 
+/* کاربران نمایشی — فقط hash رمز (PBKDF2-SHA256) در سورس نگهداری می‌شود.
+   رمزهای اولیه در README مستند شده و باید پیش از استقرار تغییر کنند. */
 const users: User[] = [
-  { id: "u-admin", username: "admin", pass: "admin123", name: "مدیر سیستم", role: "admin", groupIds: "all", active: true },
-  { id: "u-sup", username: "supervisor", pass: "1234", name: "سرپرست نت", role: "supervisor", groupIds: "all", active: true },
-  { id: "u-eng", username: "engineer", pass: "1234", name: "مهندس نت", role: "engineer", groupIds: "all", active: true },
-  { id: "u-t1", username: "tech1", pass: "1234", name: "رضا محمدی", role: "technician", groupIds: [G.press, G.robot], active: true },
-  { id: "u-t2", username: "tech2", pass: "1234", name: "علی کریمی", role: "technician", groupIds: [G.fork, G.comp], active: true },
-  { id: "u-t3", username: "tech3", pass: "1234", name: "حسین موسوی", role: "technician", groupIds: [G.elec, G.fac, G.boiler], active: true },
-  { id: "u-view", username: "auditor", pass: "1234", name: "ممیز کیفیت", role: "viewer", groupIds: "all", active: true },
+  { id: "u-admin", username: "admin", name: "مدیر سیستم", role: "admin", groupIds: "all", active: true, salt: "803030b2b415c5d8637ff2d4e5007f02", passHash: "c85ef78e419d643d747b584dfd04caa30b0565eac366008aa31b465a1c520e7b" },
+  { id: "u-sup", username: "supervisor", name: "سرپرست نت", role: "supervisor", groupIds: "all", active: true, salt: "80987a83ed01dc7517cd7c4996ead9f5", passHash: "d0df5818befc0c187ee8ce03a5f1feb7104039820bbce23d9bbee24587b21047" },
+  { id: "u-eng", username: "engineer", name: "مهندس نت", role: "engineer", groupIds: "all", active: true, salt: "36af22749360f89a44a226f6324613d8", passHash: "75db662300bad2a0939b8652b78f07f4010cdd5cb462a1ec0447b61e2f8cbb67" },
+  { id: "u-t1", username: "tech1", name: "رضا محمدی", role: "technician", groupIds: [G.press, G.robot], active: true, salt: "3d50e36a60660c0f06f5cfd32d82e42c", passHash: "473b03cefbcfb89e80781bf64fc814559afd0fbe570f3dbda74648234fec98e4" },
+  { id: "u-t2", username: "tech2", name: "علی کریمی", role: "technician", groupIds: [G.fork, G.comp], active: true, salt: "4f7f8eb0f7b63aa3e7b70ce28d386c3f", passHash: "1b669e5eb64f6f6f3cd70f976e9516be75eaaad7d213a97cf1f7f7532cb00950" },
+  { id: "u-t3", username: "tech3", name: "حسین موسوی", role: "technician", groupIds: [G.elec, G.fac, G.boiler], active: true, salt: "0fdda5114e5869545cbb2ac2664de36a", passHash: "0ad68d05300823866e565092b21e9c136255a39f3c8a3e7300f1f27736e6ede5" },
+  { id: "u-view", username: "auditor", name: "ممیز کیفیت", role: "viewer", groupIds: "all", active: true, salt: "553b5a2ed13a7fd8503b49d9b00634aa", passHash: "387bb5e93bef449064b37d72a2c1e7b05ae3347db7cf86661db3a313b811e4b0" },
 ];
 
 const defaultPerms = () => {
